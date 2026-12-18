@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>k Adımda Kime Ulaşırım? — SQL Join vs Graf BFS</title>
+<style>
+  :root{
+    --navy:#1B2333;
+    --navy-dark:#0F1B33;
+    --white:#FFFFFF;
+    --bg:#EEF3F8;
+    --teal:#14B8A6;
+    --coral:#F2545B;
+    --amber:#F5B700;
+    --purple:#7C5CFF;
+    --slate:#64748B;
+    --sky:#0EA5E9;
+    --card-shadow:0 6px 24px rgba(27,35,51,.10), 0 1px 3px rgba(27,35,51,.08);
+    --radius:16px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:"Calibri", -apple-system, "Segoe UI", Arial, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(242,84,91,.07), transparent 60%),
+      radial-gradient(1000px 500px at 110% 0%, rgba(124,92,255,.08), transparent 55%),
+      var(--bg);
+    color:var(--navy);
+    min-height:100vh;
+    padding:24px clamp(14px,3vw,40px) 48px;
+  }
+
+  /* ---------- Header ---------- */
+  header{max-width:1500px;margin:0 auto 20px;}
+  .backlink{
+    display:inline-flex;align-items:center;gap:6px;text-decoration:none;
+    color:var(--slate);font-size:.9rem;font-weight:600;margin-bottom:14px;
+    padding:6px 12px;border-radius:9px;background:var(--white);box-shadow:var(--card-shadow);
+    transition:color .15s,transform .12s;
+  }
+  .backlink:hover{color:var(--teal);transform:translateX(-2px);}
+  .title-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .logo-dot{
+    width:42px;height:42px;border-radius:12px;
+    background:linear-gradient(135deg,var(--coral),var(--purple));
+    display:grid;place-items:center;box-shadow:0 6px 18px rgba(124,92,255,.35);flex:none;
+  }
+  .logo-dot svg{width:24px;height:24px;}
+  h1{font-size:clamp(1.25rem,2.3vw,1.9rem);margin:0;letter-spacing:-.5px;font-weight:700;}
+  .subtitle{margin:10px 0 0;color:var(--slate);font-size:clamp(.95rem,1.3vw,1.06rem);max-width:940px;line-height:1.5;}
+  .subtitle b{color:var(--coral);}
+  .subtitle .g{color:var(--purple);font-weight:700;}
+
+  /* ---------- Controls ---------- */
+  .controls{
+    max-width:1500px;margin:0 auto 20px;background:var(--white);border-radius:var(--radius);
+    box-shadow:var(--card-shadow);padding:16px 18px;
+    display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 22px;
+  }
+  .field{display:flex;flex-direction:column;gap:5px;}
+  .field label{font-size:.78rem;color:var(--slate);font-weight:600;text-transform:uppercase;letter-spacing:.5px;}
+  .field select{
+    font-family:inherit;font-size:.98rem;padding:9px 12px;border:1.5px solid #d4deea;border-radius:10px;
+    background:#fff;color:var(--navy);min-width:130px;outline:none;transition:border-color .15s,box-shadow .15s;
+  }
+  .field select:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(20,184,166,.18);}
+  button{
+    font-family:inherit;font-size:.95rem;font-weight:600;cursor:pointer;padding:10px 18px;border:none;
+    border-radius:10px;color:#fff;transition:transform .12s,box-shadow .12s,filter .12s,opacity .12s;
+    display:inline-flex;align-items:center;gap:7px;
+  }
+  button:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.05);}
+  button:active:not(:disabled){transform:translateY(0);}
+  button:disabled{opacity:.45;cursor:not-allowed;}
+  button svg{width:16px;height:16px;}
+  .btn-step{background:var(--teal);box-shadow:0 4px 12px rgba(20,184,166,.3);}
+  .btn-reset{background:var(--slate);box-shadow:0 4px 12px rgba(100,116,139,.3);}
+  .step-badge{
+    margin-left:auto;display:flex;align-items:center;gap:10px;
+    background:var(--navy);color:#fff;border-radius:12px;padding:8px 16px;font-weight:600;
+  }
+  .step-badge .k{font-size:1.5rem;color:var(--amber);line-height:1;}
+  .step-badge small{color:#aab6c9;font-size:.8rem;}
+
+  /* ---------- Panels ---------- */
+  .panel{background:var(--white);border-radius:var(--radius);box-shadow:var(--card-shadow);overflow:hidden;display:flex;flex-direction:column;}
+  .panel-head{padding:14px 18px;border-bottom:1px solid #eef2f7;display:flex;align-items:center;gap:10px;}
+  .panel-head h3{margin:0;font-size:1.02rem;font-weight:700;}
+  .panel-head p{margin:2px 0 0;font-size:.78rem;color:var(--slate);}
+  .panel-body{padding:18px;}
+
+  /* ---------- Top row: graph + chart ---------- */
+  .top{max-width:1500px;margin:0 auto 18px;display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch;}
+
+  #graph{width:100%;height:360px;display:block;}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;padding:0 18px 14px;font-size:.8rem;color:var(--slate);}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .dot{width:13px;height:13px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 0 0 1px #d4deea;}
+  .dot.v{background:var(--teal);}
+  .dot.u{background:#dfe7f0;}
+  .dot.s{background:var(--teal);box-shadow:0 0 0 2px var(--amber);}
+
+  .node-circle{stroke:#fff;stroke-width:3;transition:fill .35s;}
+  .node-circle.un{fill:#dfe7f0;}
+  .node-circle.vis{fill:var(--teal);}
+  .node-circle.start{stroke:var(--amber);stroke-width:4;}
+  .node-circle.pulse{animation:nodepulse .7s ease;}
+  @keyframes nodepulse{0%{stroke:var(--amber);stroke-width:3;}45%{stroke:var(--amber);stroke-width:10;}100%{stroke-width:3;}}
+  .node-label{font-weight:700;font-size:14px;text-anchor:middle;dominant-baseline:central;pointer-events:none;}
+  .node-label.un{fill:var(--slate);}
+  .node-label.vis{fill:#fff;}
+  .edge-path{fill:none;stroke:#cdd6e4;stroke-width:2;opacity:.9;transition:stroke .3s,stroke-width .3s;}
+  .edge-path.hot{stroke:var(--amber);stroke-width:3.4;opacity:1;}
+
+  /* chart */
+  .chart{display:flex;align-items:flex-end;justify-content:space-around;gap:18px;height:240px;padding:0 8px;}
+  .bar-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;flex:1;height:100%;}
+  .bar-val{font-size:1.25rem;font-weight:700;margin-bottom:6px;transition:color .2s;}
+  .bar{width:100%;max-width:86px;border-radius:10px 10px 0 0;transition:height .6s cubic-bezier(.34,1.3,.5,1);min-height:3px;box-shadow:inset 0 -2px 8px rgba(0,0,0,.08);}
+  .bar.b1{background:linear-gradient(180deg,#ff7a80,var(--coral));}
+  .bar.b2{background:linear-gradient(180deg,#2bd4c2,var(--teal));}
+  .bar.b3{background:linear-gradient(180deg,#9b82ff,var(--purple));}
+  .bar-name{font-size:.8rem;font-weight:600;color:var(--slate);margin-top:9px;text-align:center;line-height:1.2;}
+  .bar-val.b1{color:var(--coral);} .bar-val.b2{color:var(--teal);} .bar-val.b3{color:var(--purple);}
+  .chart-note{font-size:.82rem;color:var(--slate);margin-top:14px;text-align:center;line-height:1.5;}
+  .chart-note b{color:var(--coral);}
+
+  /* ---------- Method cards (altta, çıktı kendi altında) ---------- */
+  .cards{max-width:1500px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:start;}
+  .card{background:var(--white);border-radius:var(--radius);box-shadow:var(--card-shadow);border-top:5px solid var(--slate);overflow:hidden;}
+  .card.m1{border-top-color:var(--coral);}
+  .card.m2{border-top-color:var(--teal);}
+  .card.m3{border-top-color:var(--purple);}
+  .card-top{padding:18px 20px 14px;position:relative;}
+  .card-top h2{font-size:1.08rem;margin:0 0 3px;font-weight:700;}
+  .card .desc{font-size:.82rem;color:var(--slate);line-height:1.45;}
+  .card .metric-label{font-size:.76rem;text-transform:uppercase;letter-spacing:.6px;color:var(--slate);margin-top:14px;}
+  .card .metric{font-size:2.8rem;font-weight:700;line-height:1;margin-top:2px;}
+  .card.m1 .metric{color:var(--coral);}
+  .card.m2 .metric{color:var(--teal);}
+  .card.m3 .metric{color:var(--purple);}
+  .card .sub{font-size:.8rem;color:var(--slate);margin-top:8px;min-height:18px;}
+  .card .sub b{color:var(--navy);}
+  .metric.flash{animation:flash .6s ease;}
+  @keyframes flash{0%{transform:scale(1);}35%{transform:scale(1.18);filter:drop-shadow(0 0 6px var(--amber));}100%{transform:scale(1);}}
+  .tag{position:absolute;top:18px;right:18px;font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:20px;}
+  .m1 .tag{background:rgba(242,84,91,.14);color:var(--coral);}
+  .m2 .tag{background:rgba(20,184,166,.14);color:var(--teal);}
+  .m3 .tag{background:rgba(124,92,255,.14);color:var(--purple);}
+
+  /* her kartın "işini gösteren" alt bölümü */
+  .work{border-top:1px dashed #e2e9f1;padding:14px 20px 18px;background:#fbfdff;}
+  .work .wtitle{font-size:.76rem;text-transform:uppercase;letter-spacing:.5px;color:var(--slate);font-weight:700;margin-bottom:10px;}
+
+  /* yol listesi (m1) */
+  .paths-summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:.82rem;}
+  .chip{background:#f3f7fb;border-radius:9px;padding:5px 10px;font-weight:600;color:var(--navy);}
+  .chip b.r{color:var(--coral);} .chip b.t{color:var(--teal);}
+  .path-list{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto;}
+  .path{font-size:.9rem;padding:6px 10px;background:#f6f9fc;border-radius:9px;border-left:3px solid #e2e9f1;font-variant-numeric:tabular-nums;}
+  .path .seg{color:var(--slate);} .path .arr{color:var(--purple);font-weight:700;margin:0 1px;} .path .end{color:var(--coral);font-weight:700;}
+  .path.dup{border-left-color:var(--amber);background:#fff8e6;}
+  .path.pulse{animation:rowpulse .6s ease;}
+  @keyframes rowpulse{0%{background:var(--amber);}100%{}}
+  .more{font-size:.8rem;color:var(--slate);font-style:italic;padding:4px 2px;}
+
+  /* kişi/ziyaret çipleri (m2, m3) */
+  .person-wrap{display:flex;flex-wrap:wrap;gap:8px;}
+  .person{font-size:.9rem;font-weight:600;padding:6px 12px;border-radius:20px;background:#eef3f8;color:var(--slate);transition:background .3s,color .3s;}
+  .person.on{background:var(--teal);color:#fff;}
+  .person.on.m3{background:var(--purple);}
+  .person.fresh{box-shadow:0 0 0 3px var(--amber);animation:rowpulse .7s ease;}
+  .person.startmark{box-shadow:0 0 0 2px var(--amber);}
+  .work .hint{font-size:.78rem;color:var(--slate);margin-top:10px;line-height:1.4;}
+  .empty{color:var(--slate);font-style:italic;font-size:.88rem;}
+
+  @media (max-width:1100px){
+    .top{grid-template-columns:1fr;}
+    .cards{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="backlink" href="index.html">← Demo 1: Komşuluk Matrisi vs Kenar Listesi</a>
+  <div class="title-row">
+    <span class="logo-dot">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="5" cy="12" r="2.3" fill="#fff" stroke="none"/>
+        <circle cx="12" cy="6" r="2.3" fill="#fff" stroke="none"/>
+        <circle cx="12" cy="18" r="2.3" fill="#fff" stroke="none"/>
+        <circle cx="19" cy="12" r="2.3" fill="#fff" stroke="none"/>
+        <path d="M6.6 11 10.6 7M6.6 13 10.6 17M13.4 7 17.4 11M13.4 17 17.4 13"/>
+      </svg>
+    </span>
+    <h1>"k adımda kime ulaşırım?" — <span style="color:var(--coral)">SQL join</span> <span style="color:var(--slate)">vs</span> <span class="g">Graf BFS</span></h1>
+  </div>
+  <p class="subtitle">
+    Aynı ağda aynı soru, üç yöntemle. <b>Düz SQL</b> her yolu ayrı sayar ve
+    patlar; tekrarı ayıklayan SQL ile <span class="g">graf BFS</span> ise her kişiyi
+    yalnızca bir kez sayar. "Adım ilerlet" ile farkı canlı izleyin.
+  </p>
+</header>
+
+<!-- Controls -->
+<section class="controls">
+  <div class="field">
+    <label for="startSel">Başlangıç düğümü</label>
+    <select id="startSel"></select>
+  </div>
+  <button class="btn-step" id="btnStep">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 5 14 12 7 19"/><line x1="17" y1="5" x2="17" y2="19"/></svg>
+    Bir adım ilerlet
+  </button>
+  <button class="btn-reset" id="btnReset">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 4 3 10 9 10"/><path d="M3.5 14a9 9 0 1 0 2.1-9.4L3 10"/></svg>
+    Sıfırla
+  </button>
+  <div class="step-badge">
+    <small>ADIM</small><span class="k"><span id="stepNow">0</span> / 5</span>
+  </div>
+</section>
+
+<!-- Top: graph drawing + bar chart -->
+<section class="top">
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Örnek ağ</h3>
+        <p>7 düğüm, yönlü komşuluklar — ulaşılan düğümler renklenir (BFS)</p>
+      </div>
+    </div>
+    <svg id="graph" viewBox="0 0 460 400" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#b7c2d4"/>
+        </marker>
+        <marker id="arwHot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#F5B700"/>
+        </marker>
+      </defs>
+      <g id="edgeLayer"></g>
+      <g id="nodeLayer"></g>
+    </svg>
+    <div class="legend">
+      <span><i class="dot s"></i> Başlangıç</span>
+      <span><i class="dot v"></i> Ulaşıldı</span>
+      <span><i class="dot u"></i> Henüz değil</span>
+      <span style="color:var(--amber)">Sarı ok/halka = bu adımda</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div>
+        <h3>Üç sayaç yan yana</h3>
+        <p>Düz SQL'in çubuğu, diğerlerini nasıl gölgede bıraktığına bakın</p>
+      </div>
+    </div>
+    <div class="panel-body" style="display:flex;flex-direction:column;justify-content:center;flex:1;">
+      <div class="chart">
+        <div class="bar-col">
+          <div class="bar-val b1" id="bar1val">0</div>
+          <div class="bar b1" id="bar1" style="height:3px"></div>
+          <div class="bar-name">Düz SQL<br>(yol sayısı)</div>
+        </div>
+        <div class="bar-col">
+          <div class="bar-val b2" id="bar2val">1</div>
+          <div class="bar b2" id="bar2" style="height:3px"></div>
+          <div class="bar-name">Dedup SQL<br>(farklı kişi)</div>
+        </div>
+        <div class="bar-col">
+          <div class="bar-val b3" id="bar3val">1</div>
+          <div class="bar b3" id="bar3" style="height:3px"></div>
+          <div class="bar-name">Graf BFS<br>(ziyaret)</div>
+        </div>
+      </div>
+      <p class="chart-note" id="chartNote">Henüz adım atılmadı. "Bir adım ilerlet" ile başlayın.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Method cards: each shows its own work underneath -->
+<section class="cards">
+  <div class="card m1">
+    <div class="card-top">
+      <span class="tag">patlar ⚠</span>
+      <h2>1) Düz SQL (join)</h2>
+      <div class="desc">Her adımda tüm yolları bir adım uzatır. Aynı kişiye giden farklı yolları <b>ayrı ayrı</b> sayar — tekrar kontrolü yok.</div>
+      <div class="metric-label">Toplam üretilen yol</div>
+      <div class="metric" id="m1Metric">0</div>
+      <div class="sub" id="m1Sub">Bu adımda: 0 yol</div>
+    </div>
+    <div class="work">
+      <div class="wtitle">Bu adımda ürettiği yollar</div>
+      <div class="paths-summary" id="pathsSummary"></div>
+      <div class="path-list" id="pathList"><span class="empty">Adım atıldığında üretilen yollar burada görünür.</span></div>
+    </div>
+  </div>
+
+  <div class="card m2">
+    <div class="card-top">
+      <span class="tag">tekilleştirir</span>
+      <h2>2) Tekrarı Ayıklayan SQL</h2>
+      <div class="desc">Aynı join'i yapar ama her adım sonunda ulaşılanları <b>DISTINCT</b>'ler — kişi başına 1 kez. (Tablo taraması yine tekrarlanır.)</div>
+      <div class="metric-label">Ulaşılan farklı kişi</div>
+      <div class="metric" id="m2Metric">1</div>
+      <div class="sub" id="m2Sub">toplam düğümü (7) aşmaz</div>
+    </div>
+    <div class="work">
+      <div class="wtitle">DISTINCT ulaşılan kişiler</div>
+      <div class="person-wrap" id="m2People"></div>
+      <div class="hint" id="m2Hint"></div>
+    </div>
+  </div>
+
+  <div class="card m3">
+    <div class="card-top">
+      <span class="tag">BFS</span>
+      <h2>3) Graf (BFS)</h2>
+      <div class="desc">Bir <b>ziyaret edildi</b> kümesi tutar. Bir düğüm bir kez ziyaret edildiyse tekrar işlenmez, doğrudan komşulara atlar.</div>
+      <div class="metric-label">Ziyaret edilen düğüm</div>
+      <div class="metric" id="m3Metric">1</div>
+      <div class="sub" id="m3Sub">Yöntem 2 ile aynı sonuç</div>
+    </div>
+    <div class="work">
+      <div class="wtitle">Ziyaret kümesi (sarı = bu adımda yeni)</div>
+      <div class="person-wrap" id="m3People"></div>
+      <div class="hint" id="m3Hint"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- Örnek ağ (yönlü) ----------
+  const NODES = ["Ali","Ece","Can","Su","Zey","Mert","Efe"];
+  const ADJ = {
+    "Ali":  ["Ece","Can"],
+    "Ece":  ["Can","Su"],
+    "Can":  ["Ali","Su","Zey"],
+    "Su":   ["Ali","Mert"],
+    "Zey":  ["Ece","Efe"],
+    "Mert": ["Ali","Zey"],
+    "Efe":  ["Can","Su"]
+  };
+  const MAX_STEP = 5;
+  const PATH_SHOW = 16;
+
+  // ---------- Durum ----------
+  let start, step;
+  let m1Paths, m1Total, m1StepCount, m1StepPaths;
+  let visited, frontier, prevVisited, justReached;
+
+  const $ = id => document.getElementById(id);
+  function esc(s){return String(s).replace(/[&<>"']/g,c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));}
+
+  function reset(){
+    start = $("startSel").value;
+    step = 0;
+    m1Paths = [[start]];
+    m1Total = 0; m1StepCount = 0; m1StepPaths = [];
+    visited = new Set([start]);
+    frontier = [start];
+    prevVisited = new Set();
+    justReached = [];
+    render(true);
+  }
+
+  function doStep(){
+    if(step >= MAX_STEP) return;
+    step++;
+
+    // Yöntem 1: tüm yolları uzat (tekrar kontrolü yok)
+    const next = [];
+    for(const p of m1Paths){
+      const last = p[p.length-1];
+      for(const v of (ADJ[last]||[])) next.push(p.concat(v));
+    }
+    m1Paths = next; m1StepCount = next.length; m1Total += next.length; m1StepPaths = next;
+
+    // Yöntem 2 & 3: BFS genişletme
+    prevVisited = new Set(visited);
+    const newFront = [];
+    for(const u of frontier){
+      for(const v of (ADJ[u]||[])){
+        if(!visited.has(v)){ visited.add(v); newFront.push(v); }
+      }
+    }
+    frontier = newFront;
+    justReached = newFront.slice();
+
+    render(false);
+  }
+
+  // ---------- Render ----------
+  function flash(el){ el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+
+  function render(isReset){
+    $("stepNow").textContent = step;
+    $("btnStep").disabled = (step >= MAX_STEP);
+    const reached = visited.size;
+
+    // metrikler
+    const m1=$("m1Metric"), m2=$("m2Metric"), m3=$("m3Metric");
+    m1.textContent=m1Total; m2.textContent=reached; m3.textContent=reached;
+    if(!isReset){ flash(m1); flash(m2); flash(m3); }
+    $("m1Sub").innerHTML="Bu adımda: <b>"+m1StepCount+"</b> yol";
+
+    // çubuk grafik
+    const maxVal=Math.max(m1Total,NODES.length,1), H=200;
+    $("bar1").style.height=Math.max(3,Math.round(m1Total/maxVal*H))+"px";
+    const h2=Math.max(3,Math.round(reached/maxVal*H));
+    $("bar2").style.height=h2+"px"; $("bar3").style.height=h2+"px";
+    $("bar1val").textContent=m1Total; $("bar2val").textContent=reached; $("bar3val").textContent=reached;
+
+    if(step===0){
+      $("chartNote").innerHTML='Henüz adım atılmadı. "Bir adım ilerlet" ile başlayın.';
+    } else {
+      const ratio=reached>0?(m1Total/reached):0;
+      $("chartNote").innerHTML=step+". adımda düz SQL <b>"+m1Total+
+        ' yol</b> üretti; ulaşılan farklı kişi yalnızca <b style="color:var(--teal)">'+
+        reached+"</b> (≈ "+ratio.toFixed(1).replace(".",",")+"× fazla iş).";
+    }
+
+    renderGraph(isReset);
+    renderPaths(isReset);
+    renderPeople();
+  }
+
+  // --- Graf çizimi ---
+  const VW=460, VH=400, R=23;
+  function nodePos(i,count){
+    const cx=VW/2, cy=VH/2, radius=Math.min(VW,VH)/2 - R - 22;
+    const ang=-Math.PI/2 + i*(2*Math.PI/count);
+    return { x:cx+radius*Math.cos(ang), y:cy+radius*Math.sin(ang) };
+  }
+  function renderGraph(isReset){
+    const count=NODES.length, pos={};
+    NODES.forEach((n,i)=> pos[n]=nodePos(i,count));
+    const jr=new Set(justReached);
+
+    let eh="";
+    NODES.forEach(a=>{
+      (ADJ[a]||[]).forEach(b=>{
+        const p=pos[a], q=pos[b]; if(!p||!q) return;
+        const dx=q.x-p.x, dy=q.y-p.y, len=Math.hypot(dx,dy)||1, ux=dx/len, uy=dy/len;
+        const sx=p.x+ux*(R+2), sy=p.y+uy*(R+2), ex=q.x-ux*(R+9), ey=q.y-uy*(R+9);
+        const nx=-uy, ny=ux, bend=Math.min(len*0.18,38);
+        const mx=(sx+ex)/2+nx*bend, my=(sy+ey)/2+ny*bend;
+        const hot = jr.has(b) && prevVisited.has(a);
+        eh+=`<path class="edge-path${hot?' hot':''}" d="M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" marker-end="url(#${hot?'arwHot':'arw'})"/>`;
+      });
+    });
+    $("edgeLayer").innerHTML=eh;
+
+    let nh="";
+    NODES.forEach(n=>{
+      const p=pos[n], vis=visited.has(n);
+      let cls="node-circle "+(vis?"vis":"un");
+      if(n===start) cls+=" start";
+      if(!isReset && jr.has(n)) cls+=" pulse";
+      nh+=`<g><circle class="${cls}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${R}"/>`+
+          `<text class="node-label ${vis?'vis':'un'}" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}">${esc(n)}</text></g>`;
+    });
+    $("nodeLayer").innerHTML=nh;
+  }
+
+  // --- m1 yol listesi ---
+  function renderPaths(isReset){
+    const sumEl=$("pathsSummary"), listEl=$("pathList");
+    if(step===0 || m1StepPaths.length===0){
+      sumEl.innerHTML="";
+      listEl.innerHTML='<span class="empty">Adım atıldığında üretilen yollar burada görünür.</span>';
+      return;
+    }
+    const paths=m1StepPaths.slice().sort((a,b)=>{
+      const la=a[a.length-1], lb=b[b.length-1];
+      return la.localeCompare(lb,"tr") || a.join().localeCompare(b.join(),"tr");
+    });
+    const endpoints=new Set(paths.map(p=>p[p.length-1]));
+    const endCount={}; paths.forEach(p=>{const e=p[p.length-1];endCount[e]=(endCount[e]||0)+1;});
+
+    sumEl.innerHTML=
+      '<span class="chip"><b class="r">'+paths.length+'</b> yol</span>'+
+      '<span class="chip"><b class="t">'+endpoints.size+'</b> farklı kişi</span>'+
+      '<span class="chip">'+(paths.length-endpoints.size)+' tekrar</span>';
+
+    const shown=paths.slice(0,PATH_SHOW);
+    let html=shown.map(p=>{
+      const dup=endCount[p[p.length-1]]>1;
+      const parts=p.map((n,i)=>{
+        const seg=(i===p.length-1)?'<span class="end">'+esc(n)+'</span>':'<span class="seg">'+esc(n)+'</span>';
+        return seg+(i<p.length-1?'<span class="arr">→</span>':'');
+      }).join("");
+      return '<div class="path'+(dup?' dup':'')+(isReset?'':' pulse')+'">'+parts+'</div>';
+    }).join("");
+    html += (paths.length>PATH_SHOW)
+      ? '<div class="more">… ve '+(paths.length-PATH_SHOW)+' yol daha (sarı = aynı kişiye birden çok yol)</div>'
+      : '<div class="more">Sarı satırlar: aynı kişiye birden çok yoldan ulaşılıyor.</div>';
+    listEl.innerHTML=html;
+  }
+
+  // --- m2 & m3 kişi çipleri ---
+  function renderPeople(){
+    const jr=new Set(justReached);
+    // m2: DISTINCT ulaşılanlar (başlangıç dahil)
+    $("m2People").innerHTML=NODES.map(n=>{
+      const on=visited.has(n);
+      const sm=(n===start)?' startmark':'';
+      return '<span class="person'+(on?' on':'')+sm+'">'+esc(n)+'</span>';
+    }).join("");
+    $("m2Hint").textContent = (step===0)
+      ? "Başlangıç: "+start+". Adım ilerledikçe liste tekilleştirilerek büyür."
+      : visited.size+" farklı kişi — aynı kişi birden çok yoldan gelse de tek sayılır.";
+
+    // m3: ziyaret kümesi, bu adımda yeni olanlar vurgulu
+    $("m3People").innerHTML=NODES.map(n=>{
+      const on=visited.has(n);
+      const fresh=jr.has(n)?' fresh':'';
+      const sm=(n===start)?' startmark':'';
+      return '<span class="person m3'+(on?' on m3':'')+fresh+sm+'">'+esc(n)+'</span>';
+    }).join("");
+    $("m3Hint").textContent = (step===0)
+      ? "Sıra (frontier): "+start+". Ziyaret edilen düğüm bir daha işlenmez."
+      : (justReached.length>0
+          ? "Bu adımda yeni ziyaret: "+justReached.join(", ")
+          : "Bu adımda yeni düğüm yok — hepsine zaten ulaşılmıştı.");
+  }
+
+  // ---------- Kurulum ----------
+  $("startSel").innerHTML=NODES.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join("");
+  $("btnStep").addEventListener("click", doStep);
+  $("btnReset").addEventListener("click", reset);
+  $("startSel").addEventListener("change", reset);
+  reset();
+})();
+</script>
+</body>
+</html>
