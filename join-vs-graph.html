@@ -162,14 +162,22 @@
   .path{font-size:.9rem;padding:6px 10px;background:#f6f9fc;border-radius:9px;border-left:3px solid #e2e9f1;font-variant-numeric:tabular-nums;}
   .path .seg{color:var(--slate);} .path .arr{color:var(--purple);font-weight:700;margin:0 1px;} .path .end{color:var(--coral);font-weight:700;}
   .path.dup{border-left-color:var(--amber);background:#fff8e6;}
+  .path.keep{border-left-color:var(--teal);}
+  .path.gone{opacity:.65;border-left-color:#d9e1ec;}
+  .path.gone .end,.path.gone .seg{color:#aab6c9;}
+  .path.gone .end{text-decoration:line-through;}
+  .del-tag{float:right;font-size:.7rem;font-weight:700;color:var(--coral);background:rgba(242,84,91,.12);padding:1px 8px;border-radius:10px;margin-left:8px;}
+  .keep-tag{float:right;font-size:.7rem;font-weight:700;color:var(--teal);background:rgba(20,184,166,.12);padding:1px 8px;border-radius:10px;margin-left:8px;}
   .path.pulse{animation:rowpulse .6s ease;}
   @keyframes rowpulse{0%{background:var(--amber);}100%{}}
   .more{font-size:.8rem;color:var(--slate);font-style:italic;padding:4px 2px;}
+  .wsep{height:1px;background:#eef2f7;margin:14px 0;}
 
   /* kişi/ziyaret çipleri (m2, m3) */
   .person-wrap{display:flex;flex-wrap:wrap;gap:8px;}
   .person{font-size:.9rem;font-weight:600;padding:6px 12px;border-radius:20px;background:#eef3f8;color:var(--slate);transition:background .3s,color .3s;}
   .person.on{background:var(--teal);color:#fff;}
+  .person.on.m1{background:var(--coral);}
   .person.on.m3{background:var(--purple);}
   .person.fresh{box-shadow:0 0 0 3px var(--amber);animation:rowpulse .7s ease;}
   .person.startmark{box-shadow:0 0 0 2px var(--amber);}
@@ -295,9 +303,13 @@
       <div class="sub" id="m1Sub">Bu adımda: 0 yol</div>
     </div>
     <div class="work">
-      <div class="wtitle">Bu adımda ürettiği yollar</div>
-      <div class="paths-summary" id="pathsSummary"></div>
-      <div class="path-list" id="pathList"><span class="empty">Adım atıldığında üretilen yollar burada görünür.</span></div>
+      <div class="wtitle">Ulaşılan kişiler</div>
+      <div class="person-wrap" id="m1People"></div>
+      <div class="hint" id="m1Hint"></div>
+      <div class="wsep"></div>
+      <div class="wtitle">Bu adımda üretilen yollar</div>
+      <div class="paths-summary" id="m1PathsSum"></div>
+      <div class="path-list" id="m1PathsList"><span class="empty">Adım atıldığında üretilen yollar burada görünür.</span></div>
     </div>
   </div>
 
@@ -314,6 +326,10 @@
       <div class="wtitle">DISTINCT ulaşılan kişiler</div>
       <div class="person-wrap" id="m2People"></div>
       <div class="hint" id="m2Hint"></div>
+      <div class="wsep"></div>
+      <div class="wtitle">Bu adımda üretilen yollar</div>
+      <div class="paths-summary" id="m2PathsSum"></div>
+      <div class="path-list" id="m2PathsList"><span class="empty">Adım atıldığında üretilen yollar burada görünür.</span></div>
     </div>
   </div>
 
@@ -330,6 +346,10 @@
       <div class="wtitle">Ziyaret kümesi (sarı = bu adımda yeni)</div>
       <div class="person-wrap" id="m3People"></div>
       <div class="hint" id="m3Hint"></div>
+      <div class="wsep"></div>
+      <div class="wtitle">BFS'in gittiği yollar (yalnız yeni düğümler)</div>
+      <div class="paths-summary" id="m3PathsSum"></div>
+      <div class="path-list" id="m3PathsList"><span class="empty">Adım atıldığında gidilen yeni düğümler burada görünür.</span></div>
     </div>
   </div>
 </section>
@@ -429,8 +449,10 @@
     }
 
     renderGraph(isReset);
-    renderPaths(isReset);
     renderPeople();
+    renderPathList("m1","m1PathsSum","m1PathsList",isReset);
+    renderPathList("m2","m2PathsSum","m2PathsList",isReset);
+    renderPathList("m3","m3PathsSum","m3PathsList",isReset);
   }
 
   // --- Graf çizimi ---
@@ -471,12 +493,22 @@
     $("nodeLayer").innerHTML=nh;
   }
 
-  // --- m1 yol listesi ---
-  function renderPaths(isReset){
-    const sumEl=$("pathsSummary"), listEl=$("pathList");
+  // --- Yol satırı HTML'i ---
+  function pathRowHTML(p){
+    return p.map((n,i)=>{
+      const seg=(i===p.length-1)?'<span class="end">'+esc(n)+'</span>':'<span class="seg">'+esc(n)+'</span>';
+      return seg+(i<p.length-1?'<span class="arr">→</span>':'');
+    }).join("");
+  }
+
+  // --- Her kartın "bu adımda üretilen yollar" listesi ---
+  // mode: m1 (tüm yollar, tekrarlar sarı), m2 (tüm yollar, tekrar/eski → "silindi"),
+  //       m3 (yalnız yeni düğüme giden satırlar; zaten ziyaret edilen hiç yazılmaz)
+  function renderPathList(mode,sumId,listId,isReset){
+    const sumEl=$(sumId), listEl=$(listId);
     if(step===0 || m1StepPaths.length===0){
       sumEl.innerHTML="";
-      listEl.innerHTML='<span class="empty">Adım atıldığında üretilen yollar burada görünür.</span>';
+      listEl.innerHTML='<span class="empty">Adım atıldığında burada görünür.</span>';
       return;
     }
     const paths=m1StepPaths.slice().sort((a,b)=>{
@@ -486,44 +518,86 @@
     const endpoints=new Set(paths.map(p=>p[p.length-1]));
     const endCount={}; paths.forEach(p=>{const e=p[p.length-1];endCount[e]=(endCount[e]||0)+1;});
 
-    sumEl.innerHTML=
-      '<span class="chip"><b class="r">'+paths.length+'</b> yol</span>'+
-      '<span class="chip"><b class="t">'+endpoints.size+'</b> farklı kişi</span>'+
-      '<span class="chip">'+(paths.length-endpoints.size)+' tekrar</span>';
+    // --- hangi satırlar gösterilecek + özet ---
+    let rows=[];              // {p, cls, tag}
+    if(mode==="m1"){
+      sumEl.innerHTML=
+        '<span class="chip"><b class="r">'+paths.length+'</b> yol</span>'+
+        '<span class="chip"><b class="t">'+endpoints.size+'</b> farklı kişi</span>'+
+        '<span class="chip">'+(paths.length-endpoints.size)+' tekrar</span>';
+      rows=paths.map(p=>{
+        let cls="path"; if(endCount[p[p.length-1]]>1) cls+=" dup"; if(!isReset) cls+=" pulse";
+        return {p,cls,tag:""};
+      });
+    } else if(mode==="m2"){
+      const s=new Set(); let kept=0;
+      rows=paths.map(p=>{
+        const e=p[p.length-1], isNew=!prevVisited.has(e)&&!s.has(e);
+        if(isNew){ s.add(e); kept++; return {p,cls:"path keep",tag:'<span class="keep-tag">kaldı</span>'}; }
+        return {p,cls:"path gone",tag:'<span class="del-tag">silindi</span>'};
+      });
+      sumEl.innerHTML=
+        '<span class="chip"><b class="r">'+paths.length+'</b> yol</span>'+
+        '<span class="chip"><b class="t">'+kept+'</b> kaldı</span>'+
+        '<span class="chip">'+(paths.length-kept)+' silindi</span>';
+    } else { // m3 — yalnız yeni düğüme giden ilk satır
+      const s=new Set();
+      for(const p of paths){
+        const e=p[p.length-1];
+        if(!prevVisited.has(e) && !s.has(e)){ s.add(e); rows.push({p,cls:"path",tag:""}); }
+      }
+      sumEl.innerHTML=
+        '<span class="chip"><b class="t">'+rows.length+'</b> yeni düğüm</span>'+
+        '<span class="chip">zaten ziyaret edilen yazılmaz</span>';
+    }
 
-    const shown=paths.slice(0,PATH_SHOW);
-    let html=shown.map(p=>{
-      const dup=endCount[p[p.length-1]]>1;
-      const parts=p.map((n,i)=>{
-        const seg=(i===p.length-1)?'<span class="end">'+esc(n)+'</span>':'<span class="seg">'+esc(n)+'</span>';
-        return seg+(i<p.length-1?'<span class="arr">→</span>':'');
-      }).join("");
-      return '<div class="path'+(dup?' dup':'')+(isReset?'':' pulse')+'">'+parts+'</div>';
-    }).join("");
-    html += (paths.length>PATH_SHOW)
-      ? '<div class="more">… ve '+(paths.length-PATH_SHOW)+' yol daha (sarı = aynı kişiye birden çok yol)</div>'
-      : '<div class="more">Sarı satırlar: aynı kişiye birden çok yoldan ulaşılıyor.</div>';
+    // --- boş durum (m3'te bu adımda yeni düğüm yoksa) ---
+    if(rows.length===0){
+      listEl.innerHTML='<span class="empty">Bu adımda yeni düğüm yok — BFS hiçbir satır üretmez.</span>';
+      return;
+    }
+
+    // --- satırları çiz ---
+    const shown=rows.slice(0,PATH_SHOW);
+    let html=shown.map(r=>'<div class="'+r.cls+'">'+r.tag+pathRowHTML(r.p)+'</div>').join("");
+
+    if(rows.length>PATH_SHOW){
+      html+='<div class="more">… ve '+(rows.length-PATH_SHOW)+' satır daha</div>';
+    } else if(mode==="m1"){
+      html+='<div class="more">Sarı satırlar: aynı kişiye birden çok yoldan ulaşılıyor.</div>';
+    } else if(mode==="m2"){
+      html+='<div class="more">Tekrar/zaten-ulaşılmış yollar adım sonunda DISTINCT ile silinir.</div>';
+    } else {
+      html+='<div class="more">Zaten ziyaret edilmiş düğümlere giden yollar hiç üretilmez.</div>';
+    }
     listEl.innerHTML=html;
   }
 
-  // --- m2 & m3 kişi çipleri ---
+  // --- Üç kartın "ulaşılan kişiler / ziyaret kümesi" çipleri ---
   function renderPeople(){
     const jr=new Set(justReached);
-    // m2: DISTINCT ulaşılanlar (başlangıç dahil)
+
+    // m1: aynı kişilere ulaşır ama kişi değil YOL sayar (coral)
+    $("m1People").innerHTML=NODES.map(n=>{
+      const on=visited.has(n), sm=(n===start)?' startmark':'';
+      return '<span class="person m1'+(on?' on m1':'')+sm+'">'+esc(n)+'</span>';
+    }).join("");
+    $("m1Hint").textContent = (step===0)
+      ? "Başlangıç: "+start+". Aynı kişilere ulaşır ama kişi değil, YOL sayar."
+      : visited.size+" farklı kişiye ulaşır; ama her yolu ayrı saydığı için sayaç "+m1Total+"'e çıkar.";
+
+    // m2: DISTINCT ulaşılanlar (teal)
     $("m2People").innerHTML=NODES.map(n=>{
-      const on=visited.has(n);
-      const sm=(n===start)?' startmark':'';
+      const on=visited.has(n), sm=(n===start)?' startmark':'';
       return '<span class="person'+(on?' on':'')+sm+'">'+esc(n)+'</span>';
     }).join("");
     $("m2Hint").textContent = (step===0)
-      ? "Başlangıç: "+start+". Adım ilerledikçe liste tekilleştirilerek büyür."
+      ? "Başlangıç: "+start+". Her adım sonunda liste DISTINCT'lenir."
       : visited.size+" farklı kişi — aynı kişi birden çok yoldan gelse de tek sayılır.";
 
-    // m3: ziyaret kümesi, bu adımda yeni olanlar vurgulu
+    // m3: ziyaret kümesi, bu adımda yeni olanlar vurgulu (mor)
     $("m3People").innerHTML=NODES.map(n=>{
-      const on=visited.has(n);
-      const fresh=jr.has(n)?' fresh':'';
-      const sm=(n===start)?' startmark':'';
+      const on=visited.has(n), fresh=jr.has(n)?' fresh':'', sm=(n===start)?' startmark':'';
       return '<span class="person m3'+(on?' on m3':'')+fresh+sm+'">'+esc(n)+'</span>';
     }).join("");
     $("m3Hint").textContent = (step===0)

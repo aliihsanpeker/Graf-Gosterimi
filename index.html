@@ -39,6 +39,14 @@
     max-width:1500px;
     margin:0 auto 22px;
   }
+  .nextlink{
+    display:inline-flex;align-items:center;gap:6px;text-decoration:none;
+    color:var(--slate);font-size:.9rem;font-weight:600;margin-bottom:14px;
+    padding:6px 12px;border-radius:9px;background:var(--white);
+    box-shadow:0 6px 24px rgba(27,35,51,.10), 0 1px 3px rgba(27,35,51,.08);
+    transition:color .15s,transform .12s;
+  }
+  .nextlink:hover{color:var(--teal);transform:translateX(2px);}
   .title-row{
     display:flex;
     align-items:center;
@@ -269,6 +277,7 @@
 <body>
 
 <header>
+  <a class="nextlink" href="join-vs-graph.html">Demo 2: SQL Join vs Graf BFS →</a>
   <div class="title-row">
     <span class="logo-dot">
       <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
