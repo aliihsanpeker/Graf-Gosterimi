@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Graf: Komşuluk Matrisi vs Kenar Listesi</title>
+<style>
+  :root{
+    --navy:#1B2333;
+    --navy-dark:#0F1B33;
+    --white:#FFFFFF;
+    --bg:#EEF3F8;
+    --teal:#14B8A6;
+    --coral:#F2545B;
+    --amber:#F5B700;
+    --purple:#7C5CFF;
+    --slate:#64748B;
+    --sky:#0EA5E9;
+    --card-shadow:0 6px 24px rgba(27,35,51,.10), 0 1px 3px rgba(27,35,51,.08);
+    --radius:16px;
+  }
+
+  *{box-sizing:border-box;}
+
+  body{
+    margin:0;
+    font-family:"Calibri", -apple-system, "Segoe UI", Arial, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(20,184,166,.08), transparent 60%),
+      radial-gradient(1000px 500px at 110% 0%, rgba(124,92,255,.08), transparent 55%),
+      var(--bg);
+    color:var(--navy);
+    min-height:100vh;
+    padding:28px clamp(14px, 3vw, 40px) 48px;
+  }
+
+  /* ---------- Header ---------- */
+  header{
+    max-width:1500px;
+    margin:0 auto 22px;
+  }
+  .title-row{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    flex-wrap:wrap;
+  }
+  .logo-dot{
+    width:42px;height:42px;border-radius:12px;
+    background:linear-gradient(135deg, var(--teal), var(--sky));
+    display:grid;place-items:center;
+    box-shadow:0 6px 18px rgba(14,165,233,.35);
+    flex:none;
+  }
+  .logo-dot svg{width:26px;height:26px;}
+  h1{
+    font-size:clamp(1.3rem, 2.4vw, 2rem);
+    margin:0;
+    letter-spacing:-.5px;
+    font-weight:700;
+  }
+  .subtitle{
+    margin:10px 0 0;
+    color:var(--slate);
+    font-size:clamp(.95rem,1.3vw,1.08rem);
+    max-width:900px;
+    line-height:1.5;
+  }
+  .subtitle b{color:var(--teal);}
+  .subtitle .vs{color:var(--purple);font-weight:700;}
+
+  /* ---------- Info strip ---------- */
+  .stats{
+    max-width:1500px;
+    margin:0 auto 20px;
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:14px;
+  }
+  .stat{
+    background:var(--navy);
+    color:var(--white);
+    border-radius:var(--radius);
+    padding:16px 20px;
+    box-shadow:var(--card-shadow);
+    position:relative;
+    overflow:hidden;
+  }
+  .stat::after{
+    content:"";position:absolute;right:-20px;top:-20px;
+    width:90px;height:90px;border-radius:50%;
+    background:rgba(255,255,255,.05);
+  }
+  .stat .label{
+    font-size:.82rem;color:#aab6c9;text-transform:uppercase;letter-spacing:.8px;
+    margin-bottom:6px;
+  }
+  .stat .value{
+    font-size:1.9rem;font-weight:700;line-height:1;
+  }
+  .stat .value small{font-size:.9rem;color:#aab6c9;font-weight:400;margin-left:4px;}
+  .stat.accent{background:linear-gradient(135deg, var(--teal), #0e9488);}
+  .stat.accent .label{color:rgba(255,255,255,.85);}
+  .stat.accent .value{color:#fff;}
+  .stat .formula{font-size:.78rem;color:#aab6c9;margin-top:6px;font-style:italic;}
+  .stat.accent .formula{color:rgba(255,255,255,.8);}
+
+  .value.flash{animation:valueflash .6s ease;}
+  @keyframes valueflash{
+    0%{transform:scale(1);} 35%{transform:scale(1.18);color:var(--amber);} 100%{transform:scale(1);}
+  }
+
+  /* ---------- Controls ---------- */
+  .controls{
+    max-width:1500px;margin:0 auto 22px;
+    background:var(--white);
+    border-radius:var(--radius);
+    box-shadow:var(--card-shadow);
+    padding:16px 18px;
+    display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 22px;
+  }
+  .field{display:flex;flex-direction:column;gap:5px;}
+  .field label{font-size:.78rem;color:var(--slate);font-weight:600;text-transform:uppercase;letter-spacing:.5px;}
+  .field input, .field select{
+    font-family:inherit;font-size:.98rem;
+    padding:9px 12px;border:1.5px solid #d4deea;border-radius:10px;
+    background:#fff;color:var(--navy);min-width:120px;outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .field input:focus, .field select:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(20,184,166,.18);}
+  .arrow-sep{font-size:1.4rem;color:var(--purple);font-weight:700;align-self:flex-end;padding-bottom:7px;}
+
+  button{
+    font-family:inherit;font-size:.95rem;font-weight:600;cursor:pointer;
+    padding:10px 16px;border:none;border-radius:10px;color:#fff;
+    transition:transform .12s, box-shadow .12s, filter .12s;
+    display:inline-flex;align-items:center;gap:7px;
+  }
+  button:hover{transform:translateY(-1px);filter:brightness(1.05);}
+  button:active{transform:translateY(0);}
+  button svg{width:16px;height:16px;}
+  .btn-add{background:var(--teal);box-shadow:0 4px 12px rgba(20,184,166,.3);}
+  .btn-del{background:var(--coral);box-shadow:0 4px 12px rgba(242,84,91,.3);}
+  .btn-reset{background:var(--slate);box-shadow:0 4px 12px rgba(100,116,139,.3);}
+  .btn-node{background:var(--sky);box-shadow:0 4px 12px rgba(14,165,233,.3);}
+
+  .divider{width:1px;align-self:stretch;background:#e2e9f1;margin:2px 0;}
+
+  /* ---------- Panels ---------- */
+  .panels{
+    max-width:1500px;margin:0 auto;
+    display:grid;
+    grid-template-columns:1.15fr 1fr .85fr;
+    gap:18px;
+    align-items:start;
+  }
+  .panel{
+    background:var(--white);
+    border-radius:var(--radius);
+    box-shadow:var(--card-shadow);
+    overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  .panel-head{
+    padding:14px 18px;
+    border-bottom:1px solid #eef2f7;
+    display:flex;align-items:center;gap:10px;
+  }
+  .panel-head .pill{
+    width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;
+  }
+  .panel-head .pill svg{width:17px;height:17px;}
+  .panel-head h2{font-size:1.05rem;margin:0;font-weight:700;}
+  .panel-head p{margin:2px 0 0;font-size:.78rem;color:var(--slate);}
+  .pill.g{background:rgba(124,92,255,.14);color:var(--purple);}
+  .pill.m{background:rgba(20,184,166,.14);color:var(--teal);}
+  .pill.e{background:rgba(14,165,233,.14);color:var(--sky);}
+  .panel-body{padding:16px 18px;overflow:auto;}
+
+  /* graph */
+  #graph{width:100%;height:420px;display:block;touch-action:none;}
+  .graph-hint{
+    font-size:.78rem;color:var(--slate);padding:0 18px 14px;margin-top:-4px;
+  }
+  .graph-hint b{color:var(--teal);}
+  .node-circle{fill:var(--teal);stroke:#fff;stroke-width:3;cursor:pointer;transition:fill .2s, r .2s;}
+  .node-circle.selected{fill:var(--amber);}
+  .node-circle.pulse{animation:nodepulse .6s ease;}
+  @keyframes nodepulse{
+    0%{stroke:var(--amber);stroke-width:3;}
+    40%{stroke:var(--amber);stroke-width:9;}
+    100%{stroke:#fff;stroke-width:3;}
+  }
+  .node-label{fill:#fff;font-weight:700;font-size:14px;text-anchor:middle;pointer-events:none;dominant-baseline:central;}
+  .edge-path{fill:none;stroke:var(--purple);stroke-width:2.2;opacity:.85;transition:stroke .2s;}
+  .edge-path.pulse{animation:edgepulse .6s ease;}
+  @keyframes edgepulse{
+    0%{stroke:var(--amber);stroke-width:5;}
+    100%{stroke:var(--purple);stroke-width:2.2;}
+  }
+
+  /* matrix */
+  table{border-collapse:collapse;width:100%;font-size:.9rem;}
+  .matrix th, .matrix td{
+    width:34px;height:34px;min-width:34px;text-align:center;
+    border:1px solid #eaeff5;
+  }
+  .matrix thead th, .matrix .rowhead{
+    background:var(--navy);color:#fff;font-weight:700;font-size:.82rem;
+    position:sticky;
+  }
+  .matrix .corner{background:var(--navy-dark);}
+  .matrix td.cell{
+    font-weight:600;color:#c3cdd9;background:#f6f9fc;cursor:default;
+    transition:background .2s,color .2s;
+  }
+  .matrix td.cell.one{background:var(--teal);color:#fff;}
+  .matrix td.cell.pulse{animation:cellpulse .6s ease;}
+  @keyframes cellpulse{
+    0%{background:var(--amber);color:var(--navy);transform:scale(1);}
+    45%{background:var(--amber);color:var(--navy);transform:scale(1.15);}
+    100%{}
+  }
+  .matrix td.diag{background:repeating-linear-gradient(45deg,#f0f4f9,#f0f4f9 4px,#e7edf4 4px,#e7edf4 8px);color:#c3cdd9;}
+
+  /* edge list */
+  .edges{font-size:.95rem;}
+  .edges th{
+    background:var(--navy);color:#fff;padding:10px 12px;text-align:left;font-size:.82rem;
+    text-transform:uppercase;letter-spacing:.5px;
+  }
+  .edges td{padding:9px 12px;border-bottom:1px solid #eef2f7;}
+  .edges tr:last-child td{border-bottom:none;}
+  .edges .from{font-weight:600;color:var(--navy);}
+  .edges .to{font-weight:600;color:var(--sky);}
+  .edges .dir{color:var(--purple);font-weight:700;padding:0 6px;}
+  .edges tbody tr.pulse td{animation:rowpulse .6s ease;}
+  @keyframes rowpulse{
+    0%{background:var(--amber);} 100%{background:transparent;}
+  }
+  .edges .x{
+    cursor:pointer;color:var(--coral);font-weight:700;border-radius:6px;
+    padding:2px 8px;user-select:none;transition:background .15s;
+  }
+  .edges .x:hover{background:rgba(242,84,91,.14);}
+  .empty{color:var(--slate);font-style:italic;padding:14px 12px;}
+  .count-badge{
+    margin-left:auto;background:rgba(255,255,255,.12);color:#fff;
+    font-size:.78rem;padding:3px 9px;border-radius:20px;font-weight:600;
+  }
+  .panel-head .count-badge{background:#eef2f7;color:var(--slate);}
+
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:var(--navy);color:#fff;padding:11px 20px;border-radius:12px;
+    box-shadow:0 10px 30px rgba(15,27,51,.35);font-size:.92rem;font-weight:500;
+    opacity:0;pointer-events:none;transition:opacity .25s, transform .25s;z-index:50;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .toast.err{background:var(--coral);}
+
+  @media (max-width:1100px){
+    .panels{grid-template-columns:1fr;}
+    .stats{grid-template-columns:1fr;}
+    #graph{height:360px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-row">
+    <span class="logo-dot">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+        <circle cx="5" cy="6" r="2.4" fill="#fff" stroke="none"/>
+        <circle cx="19" cy="6" r="2.4" fill="#fff" stroke="none"/>
+        <circle cx="12" cy="18" r="2.4" fill="#fff" stroke="none"/>
+        <line x1="6.7" y1="7.2" x2="10.3" y2="16.8"/>
+        <line x1="17.3" y1="7.2" x2="13.7" y2="16.8"/>
+        <line x1="7" y1="6" x2="17" y2="6"/>
+      </svg>
+    </span>
+    <h1>Graf: Komşuluk Matrisi <span style="color:var(--purple)">vs</span> Kenar Listesi</h1>
+  </div>
+  <p class="subtitle">
+    Aynı bağlantı bilgisi iki farklı şekilde: <b>komşuluk matrisi</b> (her olası çift için 0/1)
+    <span class="vs">vs</span> <b>kenar listesi</b> (sadece var olan bağlantılar). Bir bağlantı
+    eklediğinde üç görünüm de aynı anda güncellenir.
+  </p>
+</header>
+
+<!-- Info strip -->
+<section class="stats">
+  <div class="stat">
+    <div class="label">Düğüm sayısı (n)</div>
+    <div class="value" id="statNodes">0</div>
+  </div>
+  <div class="stat">
+    <div class="label">Kenar sayısı (E)</div>
+    <div class="value" id="statEdges">0</div>
+  </div>
+  <div class="stat accent">
+    <div class="label">Yoğunluk (density)</div>
+    <div class="value" id="statDensity">0</div>
+    <div class="formula">density = E / (n × (n−1))</div>
+  </div>
+</section>
+
+<!-- Controls -->
+<section class="controls">
+  <div class="field">
+    <label for="newNode">Yeni düğüm adı</label>
+    <input type="text" id="newNode" placeholder="örn. Deniz" maxlength="10">
+  </div>
+  <button class="btn-node" id="btnAddNode">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    Düğüm ekle
+  </button>
+
+  <div class="divider"></div>
+
+  <div class="field">
+    <label for="fromSel">Kimden</label>
+    <select id="fromSel"></select>
+  </div>
+  <span class="arrow-sep">→</span>
+  <div class="field">
+    <label for="toSel">Kime</label>
+    <select id="toSel"></select>
+  </div>
+  <button class="btn-add" id="btnAddEdge">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><line x1="5" y1="12" x2="17" y2="12"/><polyline points="12 6 18 12 12 18"/></svg>
+    Bağlantı ekle
+  </button>
+  <button class="btn-del" id="btnDelEdge">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    Bağlantı sil
+  </button>
+
+  <div class="divider"></div>
+
+  <button class="btn-reset" id="btnReset">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><polyline points="3 4 3 10 9 10"/><path d="M3.5 14a9 9 0 1 0 2.1-9.4L3 10"/></svg>
+    Sıfırla
+  </button>
+</section>
+
+<!-- Panels -->
+<section class="panels">
+  <!-- Graph -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="pill g">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><line x1="6.5" y1="7.5" x2="10.5" y2="16.5"/><line x1="17.5" y1="7.5" x2="13.5" y2="16.5"/></svg>
+      </span>
+      <div>
+        <h2>Graf görünümü</h2>
+        <p>Düğümler ve yönlü oklar</p>
+      </div>
+    </div>
+    <svg id="graph" viewBox="0 0 560 420" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#7C5CFF"/>
+        </marker>
+      </defs>
+      <g id="edgeLayer"></g>
+      <g id="nodeLayer"></g>
+    </svg>
+    <p class="graph-hint">İpucu: Bir düğüme tıkla → <b>kaynak</b>; başka bir düğüme tıkla → bağlantı eklenir.</p>
+  </div>
+
+  <!-- Matrix -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="pill m">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+      </span>
+      <div>
+        <h2>Komşuluk matrisi</h2>
+        <p>satır = kimden, sütun = kime</p>
+      </div>
+      <span class="count-badge" id="matrixSize">0×0</span>
+    </div>
+    <div class="panel-body" id="matrixWrap"></div>
+  </div>
+
+  <!-- Edge list -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="pill e">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.4" fill="currentColor"/><circle cx="3.5" cy="12" r="1.4" fill="currentColor"/><circle cx="3.5" cy="18" r="1.4" fill="currentColor"/></svg>
+      </span>
+      <div>
+        <h2>Kenar listesi</h2>
+        <p>sadece var olan bağlantılar</p>
+      </div>
+      <span class="count-badge" id="edgeCountBadge">0</span>
+    </div>
+    <div class="panel-body" id="edgeWrap" style="padding:0;"></div>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- Başlangıç örneği ----------
+  const INITIAL = {
+    nodes: ["Ali","Ece","Can","Su","Zey","Mert","Efe"],
+    edges: [
+      ["Ali","Ece"], ["Ali","Can"], ["Ece","Ali"],
+      ["Can","Su"], ["Su","Zey"], ["Zey","Mert"],
+      ["Mert","Efe"], ["Efe","Ali"]
+    ]
+  };
+
+  let nodes = [];                 // ["Ali", ...]
+  let edges = new Set();          // "Ali\u0000Ece"
+  let selected = null;            // seçili kaynak düğüm (grafikte tıklama)
+
+  const SEP = "\u0000";
+  const key = (a,b) => a + SEP + b;
+  const parse = k => k.split(SEP);
+
+  // pulse hedefleri (bir sonraki render'da vurgulanacak)
+  let pulse = { nodes:new Set(), edges:new Set(), cells:new Set(), rows:new Set() };
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const fromSel = $("fromSel"), toSel = $("toSel");
+  const edgeLayer = $("edgeLayer"), nodeLayer = $("nodeLayer");
+
+  // ---------- Toast ----------
+  let toastTimer;
+  function toast(msg, isErr){
+    const t = $("toast");
+    t.textContent = msg;
+    t.className = "toast show" + (isErr ? " err" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>{ t.className = "toast"; }, 2200);
+  }
+
+  // ---------- State işlemleri ----------
+  function loadInitial(){
+    nodes = INITIAL.nodes.slice();
+    edges = new Set(INITIAL.edges.map(e => key(e[0], e[1])));
+    selected = null;
+  }
+
+  function addNode(name){
+    name = (name||"").trim();
+    if(!name){ toast("Bir düğüm adı yaz.", true); return false; }
+    if(nodes.includes(name)){ toast("\u201C"+name+"\u201D zaten var.", true); return false; }
+    if(nodes.length >= 12){ toast("Demo için en fazla 12 düğüm.", true); return false; }
+    nodes.push(name);
+    pulse.nodes.add(name);
+    toast("Düğüm eklendi: "+name);
+    return true;
+  }
+
+  function addEdge(a,b, viaClick){
+    if(a === b){ toast("Bir düğüm kendine bağlanamaz.", true); return false; }
+    const k = key(a,b);
+    if(edges.has(k)){ toast("Bu bağlantı zaten var: "+a+" → "+b, true); return false; }
+    edges.add(k);
+    pulse.edges.add(k);
+    pulse.cells.add(k);
+    pulse.rows.add(k);
+    toast("Bağlantı eklendi: "+a+" → "+b);
+    return true;
+  }
+
+  function delEdge(a,b){
+    const k = key(a,b);
+    if(!edges.has(k)){ toast("Böyle bir bağlantı yok: "+a+" → "+b, true); return false; }
+    edges.delete(k);
+    toast("Bağlantı silindi: "+a+" → "+b);
+    return true;
+  }
+
+  // ---------- Render ----------
+  function render(){
+    renderSelectors();
+    renderStats();
+    renderGraph();
+    renderMatrix();
+    renderEdges();
+    // pulse tüketildi
+    pulse = { nodes:new Set(), edges:new Set(), cells:new Set(), rows:new Set() };
+  }
+
+  function renderSelectors(){
+    const prevFrom = fromSel.value, prevTo = toSel.value;
+    const opts = nodes.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+    fromSel.innerHTML = opts;
+    toSel.innerHTML = opts;
+    if(nodes.includes(prevFrom)) fromSel.value = prevFrom;
+    if(nodes.includes(prevTo)) toSel.value = prevTo;
+    else if(nodes.length > 1) toSel.selectedIndex = 1;
+  }
+
+  function flashValue(el){
+    el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+  }
+
+  function renderStats(){
+    const n = nodes.length, E = edges.size;
+    const density = n > 1 ? E / (n * (n - 1)) : 0;
+    const sN = $("statNodes"), sE = $("statEdges"), sD = $("statDensity");
+    if(sN.textContent != n) flashValue(sN);
+    if(sE.textContent != E) flashValue(sE);
+    sN.textContent = n;
+    sE.textContent = E;
+    const pct = (density*100).toFixed(1).replace(".", ",");
+    sD.innerHTML = density.toFixed(3).replace(".", ",") + ' <small>(%'+pct+')</small>';
+    flashValue(sD);
+  }
+
+  // --- Graf (SVG) ---
+  const VW = 560, VH = 420, R = 24;
+  function nodePos(i, count){
+    const cx = VW/2, cy = VH/2;
+    const radius = Math.min(VW, VH)/2 - R - 24;
+    const ang = -Math.PI/2 + i * (2*Math.PI/count);
+    return { x: cx + radius*Math.cos(ang), y: cy + radius*Math.sin(ang) };
+  }
+
+  function renderGraph(){
+    const count = nodes.length;
+    const pos = {};
+    nodes.forEach((n,i)=> pos[n] = nodePos(i, count));
+
+    // Kenarlar (eğriler)
+    let edgeHTML = "";
+    edges.forEach(k=>{
+      const [a,b] = parse(k);
+      const p = pos[a], q = pos[b];
+      if(!p || !q) return;
+      const dx = q.x - p.x, dy = q.y - p.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx/len, uy = dy/len;
+      // uç noktaları düğüm kenarına taşı
+      const sx = p.x + ux*(R+2), sy = p.y + uy*(R+2);
+      const ex = q.x - ux*(R+9), ey = q.y - uy*(R+9);
+      // kontrol noktası: gidiş yönünün soluna doğru bük (çift yön ayrışsın)
+      const nx = -uy, ny = ux;
+      const bend = Math.min(len*0.18, 42);
+      const mx = (sx+ex)/2 + nx*bend, my = (sy+ey)/2 + ny*bend;
+      const cls = "edge-path" + (pulse.edges.has(k) ? " pulse" : "");
+      edgeHTML += `<path class="${cls}" d="M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}" marker-end="url(#arrow)"/>`;
+    });
+    edgeLayer.innerHTML = edgeHTML;
+
+    // Düğümler
+    let nodeHTML = "";
+    nodes.forEach(n=>{
+      const p = pos[n];
+      const sel = (n === selected) ? " selected" : "";
+      const pul = pulse.nodes.has(n) ? " pulse" : "";
+      nodeHTML += `<g class="gnode" data-node="${esc(n)}" style="cursor:pointer">
+        <circle class="node-circle${sel}${pul}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${R}"/>
+        <text class="node-label" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}">${esc(n)}</text>
+      </g>`;
+    });
+    nodeLayer.innerHTML = nodeHTML;
+
+    // tıklama olayları
+    nodeLayer.querySelectorAll(".gnode").forEach(g=>{
+      g.addEventListener("click", ()=> onNodeClick(g.getAttribute("data-node")));
+    });
+  }
+
+  function onNodeClick(name){
+    if(selected === null){
+      selected = name;
+      renderGraph();
+      toast("Kaynak: "+name+" — şimdi hedef düğüme tıkla.");
+    } else if(selected === name){
+      selected = null;              // aynı düğüme tekrar tıklama → iptal
+      renderGraph();
+    } else {
+      const src = selected;
+      selected = null;
+      if(addEdge(src, name, true)){
+        fromSel.value = src; toSel.value = name;
+        render();
+      } else {
+        renderGraph();
+      }
+    }
+  }
+
+  // --- Matris ---
+  function renderMatrix(){
+    const n = nodes.length;
+    $("matrixSize").textContent = n + "×" + n;
+    let html = '<table class="matrix"><thead><tr><th class="corner"></th>';
+    nodes.forEach(c => html += `<th>${esc(c)}</th>`);
+    html += '</tr></thead><tbody>';
+    nodes.forEach(r=>{
+      html += `<tr><th class="rowhead">${esc(r)}</th>`;
+      nodes.forEach(c=>{
+        if(r === c){
+          html += `<td class="cell diag">0</td>`;
+        } else {
+          const k = key(r,c);
+          const one = edges.has(k);
+          const pul = pulse.cells.has(k) ? " pulse" : "";
+          html += `<td class="cell${one?" one":""}${pul}">${one?1:0}</td>`;
+        }
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    $("matrixWrap").innerHTML = html;
+  }
+
+  // --- Kenar listesi ---
+  function renderEdges(){
+    $("edgeCountBadge").textContent = edges.size;
+    if(edges.size === 0){
+      $("edgeWrap").innerHTML = '<p class="empty">Henüz bağlantı yok. Yukarıdan bir bağlantı ekle.</p>';
+      return;
+    }
+    // sıralı göster
+    const list = Array.from(edges).map(parse)
+      .sort((x,y)=> x[0].localeCompare(y[0],"tr") || x[1].localeCompare(y[1],"tr"));
+    let html = '<table class="edges"><thead><tr><th>Kimden</th><th></th><th>Kime</th><th></th></tr></thead><tbody>';
+    list.forEach(([a,b])=>{
+      const k = key(a,b);
+      const pul = pulse.rows.has(k) ? " class=\"pulse\"" : "";
+      html += `<tr${pul}>
+        <td class="from">${esc(a)}</td>
+        <td class="dir">→</td>
+        <td class="to">${esc(b)}</td>
+        <td style="text-align:right"><span class="x" data-a="${esc(a)}" data-b="${esc(b)}" title="Bu bağlantıyı sil">✕</span></td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    $("edgeWrap").innerHTML = html;
+    $("edgeWrap").querySelectorAll(".x").forEach(x=>{
+      x.addEventListener("click", ()=>{
+        if(delEdge(x.getAttribute("data-a"), x.getAttribute("data-b"))) render();
+      });
+    });
+  }
+
+  // ---------- Yardımcı ----------
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, c=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+
+  // ---------- Olaylar ----------
+  $("btnAddNode").addEventListener("click", ()=>{
+    const inp = $("newNode");
+    if(addNode(inp.value)){ inp.value=""; render(); inp.focus(); }
+  });
+  $("newNode").addEventListener("keydown", e=>{ if(e.key==="Enter") $("btnAddNode").click(); });
+
+  $("btnAddEdge").addEventListener("click", ()=>{
+    if(nodes.length < 2){ toast("En az iki düğüm gerekli.", true); return; }
+    if(addEdge(fromSel.value, toSel.value)) render();
+  });
+  $("btnDelEdge").addEventListener("click", ()=>{
+    if(delEdge(fromSel.value, toSel.value)) render();
+  });
+
+  $("btnReset").addEventListener("click", ()=>{
+    loadInitial();
+    render();
+    toast("Başlangıç örneğine dönüldü.");
+  });
+
+  // ---------- Başlat ----------
+  loadInitial();
+  render();
+})();
+</script>
+</body>
+</html>
